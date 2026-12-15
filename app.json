@@ -11,7 +11,7 @@
       "icon": "./assets/images/logo.png"
     },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0f766e",
         "foregroundImage": "./assets/images/logo.png"
