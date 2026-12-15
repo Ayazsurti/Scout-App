@@ -1,0 +1,79 @@
+name: Build APK, Release on GitHub & Update Supabase
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read app version from app.json
+        id: app_meta
+        run: |
+          VERSION=$(node -e "const pkg = require('./app.json'); console.log(pkg.expo?.version || '1.0.2');")
+          TAG="v${VERSION}-${{ github.run_number }}"
+          APK_NAME="scout-v${VERSION}-build${{ github.run_number }}.apk"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "apk_name=$APK_NAME" >> $GITHUB_OUTPUT
+
+      - name: Prebuild & Build Release APK
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "../${{ steps.app_meta.outputs.apk_name }}"
+
+      - name: Create GitHub Release & Upload APK
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.app_meta.outputs.tag }}
+          name: Scout ${{ steps.app_meta.outputs.version }} (Build ${{ github.run_number }})
+          files: ${{ steps.app_meta.outputs.apk_name }}
+          draft: false
+          prerelease: false
+
+      - name: Update Supabase app_updates download_url
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ROW_ID: ${{ secrets.APP_UPDATE_ROW_ID }}
+          LATEST_VERSION: ${{ steps.app_meta.outputs.version }}
+          DOWNLOAD_URL: "https://github.com/${{ github.repository }}/releases/download/${{ steps.app_meta.outputs.tag }}/${{ steps.app_meta.outputs.apk_name }}"
+        run: |
+          echo "Updating Supabase with URL: $DOWNLOAD_URL"
+          curl -sS -X PATCH "${SUPABASE_URL}/rest/v1/app_updates?id=eq.${ROW_ID}" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=representation" \
+            -d "{\"latest_version\":\"${LATEST_VERSION}\",\"download_url\":\"${DOWNLOAD_URL}\"}"
