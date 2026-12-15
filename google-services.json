@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "414289909220",
+    "project_id": "scout-1b973",
+    "storage_bucket": "scout-1b973.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:414289909220:android:627a955b31bd47b76223f1",
+        "android_client_info": {
+          "package_name": "com.ayazsurti.myandroidapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlwQWxZVuVsjLGTAfv0BExr93RvgpZRl8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
